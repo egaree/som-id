@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Walter Dal Mut
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: tools
+        run: sudo apt-get update && sudo apt-get install -y shellcheck clang
+      - name: build and test (gcc)
+        run: make && make check
+      - name: shellcheck
+        run: shellcheck -S warning tests/test-cli.sh
+      - name: the parser stays bootloader-friendly
+        # som_id.[ch] may only include these headers, so U-Boot and SPL can
+        # take the files as they are.
+        run: |
+          set -euo pipefail
+          got="$(grep -h '#include' src/som_id.c src/som_id.h | LC_ALL=C sort -u)"
+          want='#include "som_id.h"
+          #include <stddef.h>
+          #include <stdint.h>
+          #include <string.h>'
+          want="$(printf '%s\n' "$want" | sed 's/^ *//')"
+          [ "$got" = "$want" ] || { echo "::error::unexpected includes:"; echo "$got"; exit 1; }
+      - name: build and test (clang)
+        run: make clean && make CC=clang && make CC=clang check
+
+  cross:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: armv5
+            pkg: gcc-arm-linux-gnueabi
+            cc: arm-linux-gnueabi-gcc
+            cflags: -march=armv5te -marm
+          - arch: armv7
+            pkg: gcc-arm-linux-gnueabihf
+            cc: arm-linux-gnueabihf-gcc
+            cflags: ""
+          - arch: arm64
+            pkg: gcc-aarch64-linux-gnu
+            cc: aarch64-linux-gnu-gcc
+            cflags: ""
+    name: cross (${{ matrix.arch }})
+    steps:
+      - uses: actions/checkout@v5
+      - name: toolchain and qemu-user
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.pkg }} qemu-user-static binfmt-support
+      - name: build (static)
+        run: make CC=${{ matrix.cc }} CFLAGS="-O2 ${{ matrix.cflags }}" LDFLAGS=-static som-id tests/test
+      - name: architecture of the binaries
+        run: file som-id tests/test
+      - name: test under qemu-user
+        # static binaries run through binfmt, without the target's libraries
+        run: ./tests/test-cli.sh .
