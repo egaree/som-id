@@ -56,7 +56,7 @@ jobs:
       - name: toolchain and qemu-user
         run: |
           sudo apt-get update
-          sudo apt-get install -y ${{ matrix.pkg }} qemu-user-static binfmt-support
+          sudo apt-get install -y ${{ matrix.pkg }} qemu-user-binfmt
       - name: build (static)
         run: make CC=${{ matrix.cc }} CFLAGS="-O2 ${{ matrix.cflags }}" LDFLAGS=-static som-id tests/test
       - name: architecture of the binaries
