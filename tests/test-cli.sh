@@ -170,6 +170,17 @@ expect 0 "upper-case hex MAC accepted" -- "$SOMID" -d "$E" write --force "${base
 expect 0 "show" -- "$SOMID" -d "$E" show
 check_line "mac0=00:11:22:33:44:aa"
 
+echo "== numbers: decimal or 0x hexadecimal, never octal"
+blank "$E"; cp "$E" "$T/before"
+reject "rev with a leading space"  --product 1 --rev " 5" --ram 64 --serial MA264800017C
+reject "rev with a plus sign"      --product 1 --rev +5 --ram 64 --serial MA264800017C
+reject "rev 0x with no digits"     --product 1 --rev 0x --ram 64 --serial MA264800017C
+expect 0 "zero-padded numbers are decimal" -- "$SOMID" -d "$E" write --product 0x0001 --rev 010 --ram 064 \
+	--serial MA264800017C
+expect 0 "show" -- "$SOMID" -d "$E" show
+check_line "rev=10"
+check_line "ram_mib=64"
+
 echo "== serial"
 expect 0 "serial MA264800017" -- "$SOMID" serial MA264800017
 check_line "MA264800017C"
@@ -194,6 +205,16 @@ else
 	else fail "  message does not mention WP: $ERR"; fi
 	chmod 644 "$E"
 fi
+# at24 reports a NACK (ST parts with WP high) as a failed write(2): /dev/full
+# fails every write. Other 24Cxx parts ACK and drop the data, so only the
+# read-back shows it: /dev/zero accepts writes and reads back zeros.
+expect 1 "write that the device fails (/dev/full)" -- "$SOMID" -d /dev/full write --force "${base[@]}"
+if printf '%s\n' "$ERR" | grep -q WP; then ok "  message points at the WP pin"
+else fail "  message does not mention WP: $ERR"; fi
+expect 1 "write that the device drops (/dev/zero)" -- "$SOMID" -d /dev/zero write --force "${base[@]}"
+if printf '%s\n' "$ERR" | grep -q 'read-back differs' && printf '%s\n' "$ERR" | grep -q WP; then
+	ok "  read-back mismatch reported, with the WP hint"
+else fail "  read-back message without WP hint: $ERR"; fi
 
 echo
 if [ "$failures" -ne 0 ]; then

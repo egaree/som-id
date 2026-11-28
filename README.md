@@ -84,17 +84,18 @@ least 64 bytes works.
   rejects prototype addresses.
 - `write` builds the record, refuses to overwrite an EEPROM that is not
   blank unless `--force` is given, writes the 64 bytes, reads them back and
-  compares. A port without `--macN` is stored as absent. Numbers may be
-  decimal or `0x` hexadecimal.
+  compares. A port without `--macN` is stored as absent. Numbers are decimal
+  (leading zeros allowed, never octal) or `0x` hexadecimal.
 - `serial` prints a serial number completed with its check character.
 
-Example, in production:
+Example, with locally administered prototype addresses (in production the
+addresses come from your IEEE block and `--allow-local` is not used):
 
 ```sh
 som-id write --product 0x0001 --rev 1 --ram 64 \
   --serial "$(som-id serial MA264800017)" \
-  --mac0 00:11:22:33:44:55 --mac1 00:11:22:33:44:56
-som-id verify
+  --mac0 02:00:00:00:00:01 --mac1 02:00:00:00:00:02 --allow-local
+som-id verify --allow-local
 ```
 
 ### Exit status
@@ -105,7 +106,7 @@ som-id verify
 | 1 | invalid record (`verify`); EEPROM not blank without `--force`, write rejected or read-back differs (`write`) |
 | 2 | usage error, invalid argument, EEPROM unreadable |
 
-If `write` fails with "write rejected by the EEPROM", check the WP pin first.
+If `write` fails with "write rejected by the EEPROM" or "read-back differs", check the WP pin first.
 
 ## License
 

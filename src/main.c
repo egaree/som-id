@@ -136,16 +136,26 @@ static int show(int allow_local)
 	return (st == SOM_ID_OK && !inv) ? 0 : EXIT_INVALID;
 }
 
+/*
+ * Decimal, or hexadecimal with a 0x prefix. Never octal: a test script that
+ * zero-pads values ("010") must not write 8. No sign, no blanks.
+ */
 static int parse_num(const char *name, const char *s, unsigned long min,
 		     unsigned long max, unsigned long *out)
 {
+	int base = 10;
+	const char *p = s;
 	char *end;
 
+	if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+		base = 16;
+		p += 2;
+	}
 	errno = 0;
-	*out = strtoul(s, &end, 0);
-	if (!*s || *end || errno || *out < min || *out > max || *s == '-') {
-		fprintf(stderr, "som-id: --%s: '%s' is not a number in %lu..%lu\n",
-			name, s, min, max);
+	*out = strtoul(p, &end, base);
+	if (!isxdigit((unsigned char)*p) || *end || errno || *out < min || *out > max) {
+		fprintf(stderr, "som-id: --%s: '%s' is not a number in %lu..%lu "
+			"(decimal or 0x hexadecimal)\n", name, s, min, max);
 		return -1;
 	}
 	return 0;
@@ -305,7 +315,8 @@ static int cmd_write(int argc, char **argv)
 	if (read_record(back))
 		return EXIT_INVALID;
 	if (memcmp(buf, back, SOM_ID_SIZE)) {
-		fprintf(stderr, "som-id: read-back differs from what was written\n");
+		fprintf(stderr, "som-id: read-back differs from what was written: "
+			"is the WP pin high?\n");
 		return EXIT_INVALID;
 	}
 	printf("som-id: record written and verified\n");

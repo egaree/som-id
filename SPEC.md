@@ -12,13 +12,17 @@ peripherals. The EEPROM does not describe hardware.
 ## Hardware
 
 - I2C0, 7-bit address `0x50`, 24C02 or larger, 4.7 kΩ pull-ups on the module.
-- Address `0x50` on I2C0 is reserved: a carrier must not place another device
-  there (DDC/EDID, SFP modules, carrier EEPROMs).
-- The WP pin is pulled up on the module and pulled low only through a test
-  pad during programming. It must not be wired to a SoC GPIO.
-- The record is written once in production and then write-protected. Test,
-  repair and update history lives in the production database, indexed by
-  serial number.
+- The record is written once in production and then write-protected through
+  the WP pin. Test, repair and update history lives in the production
+  database, indexed by serial number.
+
+### Recommendations (not normative)
+
+- Treat address `0x50` on I2C0 as reserved when I2C0 reaches the connector:
+  a carrier should not place another device there (DDC/EDID, SFP modules,
+  carrier EEPROMs).
+- Pull WP up on the module and pull it low only through a test pad during
+  programming. A SoC GPIO on WP would let software unlock the EEPROM.
 
 ## Layout (64 bytes)
 
